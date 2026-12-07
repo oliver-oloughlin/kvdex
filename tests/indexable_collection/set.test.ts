@@ -1,6 +1,8 @@
 import { assert, assertEquals } from "@std/assert";
 import { mockUser1, mockUser2, mockUserInvalid } from "../mocks.ts";
 import { useDb } from "../utils.ts";
+import { KVDEX_META_KEY } from "../../src/core/constants.ts";
+import { encodeIndexValue, extendKey } from "../../src/core/utils.ts";
 
 Deno.test("indexable_collection - set", async (t) => {
   await t.step("Should set new document entry in collection", async () => {
@@ -205,4 +207,44 @@ Deno.test("indexable_collection - set", async (t) => {
       assert(doc.value.username === mockUser1.username);
     });
   });
+
+  await t.step(
+    "Should store primary index entry with __kvdex_meta__ metadata",
+    async () => {
+      await useDb(async (db) => {
+        const kv = db.i_users["kv"];
+
+        const cr = await db.i_users.set("id", mockUser1);
+        assert(cr.ok);
+
+        // Primary index entry stores the document value alongside kvdex metadata
+        const primaryIndexKey = extendKey(
+          db.i_users["keys"].primaryIndex,
+          "username",
+          await encodeIndexValue(mockUser1.username, undefined),
+        );
+        const primaryIndexEntry = await kv.get(primaryIndexKey);
+        assertEquals(primaryIndexEntry.value, {
+          ...mockUser1,
+          [KVDEX_META_KEY]: { id: cr.id },
+        });
+
+        // Main entry stores the plain document value without metadata
+        const mainEntry = await kv.get(
+          extendKey(db.i_users["keys"].id, cr.id),
+        );
+        assertEquals(mainEntry.value, mockUser1);
+
+        // Secondary index entry stores the plain document value without metadata
+        const secondaryIndexKey = extendKey(
+          db.i_users["keys"].secondaryIndex,
+          "age",
+          await encodeIndexValue(mockUser1.age, undefined),
+          cr.id,
+        );
+        const secondaryIndexEntry = await kv.get(secondaryIndexKey);
+        assertEquals(secondaryIndexEntry.value, mockUser1);
+      });
+    },
+  );
 });

@@ -1,4 +1,4 @@
-import { GET_MANY_KEY_LIMIT } from "./constants.ts";
+import { GET_MANY_KEY_LIMIT, KVDEX_META_KEY } from "./constants.ts";
 import type { Collection } from "./collection.ts";
 import type {
   BaseKey,
@@ -297,7 +297,7 @@ export async function setIndices(
     (primaryIndexKey) => {
       const indexEntry: IndexDataEntry<KvObject> = {
         ...value,
-        __id__: id,
+        [KVDEX_META_KEY]: { id },
       };
 
       atomic.set(primaryIndexKey, indexEntry, options).check({
@@ -700,7 +700,7 @@ export function applyIndexDiffs(
   diffs.insertPrimaryKeys.forEach((key) => {
     const indexEntry: IndexDataEntry<KvObject> = {
       ...value,
-      __id__: diffs.id,
+      [KVDEX_META_KEY]: { id: diffs.id },
     };
     atomic.set(key, indexEntry, options);
   });

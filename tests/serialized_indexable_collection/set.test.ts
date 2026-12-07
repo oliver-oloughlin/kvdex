@@ -2,7 +2,8 @@ import { assert, assertEquals } from "@std/assert";
 import { equals } from "@std/bytes/equals";
 import { mockUser1, mockUserInvalid } from "../mocks.ts";
 import { generateLargeUsers, useDb } from "../utils.ts";
-import { extendKey } from "../../src/core/utils.ts";
+import { KVDEX_META_KEY } from "../../src/core/constants.ts";
+import { encodeIndexValue, extendKey } from "../../src/core/utils.ts";
 import type { DenoKvEntry } from "../../src/core/types.ts";
 
 const [user1, user2] = generateLargeUsers(2);
@@ -268,6 +269,40 @@ Deno.test("serialized_indexable_collection - set", async (t) => {
         // Verify the document reads correctly
         const doc = await db.is_users.find("id");
         assertEquals(doc?.value, mockUser1);
+      });
+    },
+  );
+
+  await t.step(
+    "Should store primary index entry with __kvdex_meta__ metadata",
+    async () => {
+      await useDb(async (db) => {
+        const kv = db.is_users["kv"];
+
+        const cr = await db.is_users.set("id", user1);
+        assert(cr.ok);
+
+        // Primary index entry stores the encoded value alongside kvdex metadata
+        const primaryIndexKey = extendKey(
+          db.is_users["keys"].primaryIndex,
+          "username",
+          await encodeIndexValue(user1.username, undefined),
+        );
+        // Main entry stores the encoded value without metadata
+        const mainEntry = await kv.get(
+          extendKey(db.is_users["keys"].id, cr.id),
+        );
+        const mainValue = mainEntry.value as Record<string, unknown>;
+        assert(typeof mainValue[KVDEX_META_KEY] === "undefined");
+        assert(Array.isArray(mainValue["ids"]));
+        assert(typeof mainValue["isUint8Array"] === "boolean");
+
+        // Primary index entry stores the encoded value alongside kvdex metadata
+        const primaryIndexEntry = await kv.get(primaryIndexKey);
+        assertEquals(primaryIndexEntry.value, {
+          ...mainValue,
+          [KVDEX_META_KEY]: { id: cr.id },
+        });
       });
     },
   );

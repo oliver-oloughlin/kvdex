@@ -2,6 +2,7 @@ import type { Collection } from "./collection.ts";
 import type { DeepMergeOptions } from "@std/collections/deep-merge";
 import type { Document } from "./document.ts";
 import type { Kvdex } from "./kvdex.ts";
+import type { KVDEX_META_KEY } from "./constants.ts";
 
 /*********************/
 /*                   */
@@ -385,10 +386,21 @@ export type IndexKeys<
   | PrimaryIndexKeys<TInput, TOutput, TOptions>
   | SecondaryIndexKeys<TInput, TOutput, TOptions>;
 
-/** Indexed value entry */
-export type IndexDataEntry<T extends KvObject> = Omit<T, "__id__"> & {
-  __id__: KvId;
+/**
+ * Internal metadata stored by kvdex alongside document data.
+ *
+ * Metadata is always located under the "__kvdex_meta__" key, keeping kvdex
+ * internals separated from real document data.
+ */
+export type KvDexMeta = {
+  /** Document id */
+  id: KvId;
 };
+
+/** Indexed value entry */
+export type IndexDataEntry<T extends KvObject> =
+  & Omit<T, typeof KVDEX_META_KEY>
+  & Record<typeof KVDEX_META_KEY, KvDexMeta>;
 
 /**********************/
 /*                    */

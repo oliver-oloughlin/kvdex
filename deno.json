@@ -1,6 +1,6 @@
 {
   "name": "@olli/kvdex",
-  "version": "4.0.0",
+  "version": "5.0.0",
   "exports": {
     ".": "./mod.ts",
     "./zod": "./src/ext/zod/mod.ts",

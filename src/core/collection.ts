@@ -24,7 +24,6 @@ import type {
   IdempotentListener,
   IdGenerator,
   IdUpsert,
-  IndexDataEntry,
   IndexKeys,
   IndexOrderDeleteManyOptions,
   IndexOrderHandleOneOptions,
@@ -34,6 +33,7 @@ import type {
   IndexRecord,
   IndexType,
   KeysOfThatExtend,
+  KvDexMeta,
   KvId,
   KvKey,
   KvObject,
@@ -91,6 +91,7 @@ import {
   DEFAULT_UPDATE_STRATEGY,
   HISTORY_KEY_PREFIX,
   ID_KEY_PREFIX,
+  KVDEX_META_KEY,
   PRIMARY_INDEX_KEY_PREFIX,
   SECONDARY_INDEX_KEY_PREFIX,
   SEGMENT_KEY_PREFIX,
@@ -732,13 +733,12 @@ export class Collection<
       };
     }
 
-    // Extract document id from index entry
-    const { __id__ } = result.value as
-      & unknown
-      & Pick<IndexDataEntry<KvObject>, "__id__">;
+    // Extract document id from index entry metadata
+    const entry = result.value as KvObject | null;
+    const docId = (entry?.[KVDEX_META_KEY] as KvDexMeta | undefined)?.id;
 
     // Delete document by id
-    return await this.deleteDocument(__id__, options);
+    return await this.deleteDocument(docId as KvId, options);
   }
 
   /**
@@ -2672,8 +2672,12 @@ export class Collection<
       return null;
     }
 
-    const indexedDocId = (value as IndexDataEntry<any>)?.__id__;
-    const docId = indexedDocId ??
+    // Extract kvdex metadata from indexed entry
+    const meta = (value as KvObject | null)?.[KVDEX_META_KEY] as
+      | KvDexMeta
+      | undefined;
+
+    const docId = meta?.id ??
       getDocumentId(key as DenoKvStrictKey, keyPrefixLength);
 
     if (!docId) {
@@ -2701,10 +2705,11 @@ export class Collection<
       });
     }
 
-    // Remove id from value and return parsed document if indexed entry
-    if (typeof indexedDocId !== "undefined") {
-      const { __id__, ...val } = value as any;
-      const parsed = await validate(this.model, val);
+    // Remove kvdex metadata from value and return parsed document if indexed entry
+    if (meta !== undefined) {
+      const { [KVDEX_META_KEY]: _meta, ...rest } = value as KvObject;
+
+      const parsed = await validate(this.model, rest);
 
       return new Document<TOutput, ParseId<TOptions>>({
         id: docId as ParseId<TOptions>,

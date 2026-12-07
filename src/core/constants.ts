@@ -1,6 +1,6 @@
 import type { UpdateStrategy } from "./types.ts";
 
-// Key prefixes
+// Keys
 export const DEFAULT_BASE_KEY_PREFIX = "__kvdex__";
 
 export const ID_KEY_PREFIX = "__id__";
@@ -16,6 +16,8 @@ export const UNDELIVERED_KEY_PREFIX = "__undelivered__";
 export const HISTORY_KEY_PREFIX = "__history__";
 
 export const MAP_KV_QUEUE_KEY_PREFIX = "__kvdex_queue__";
+
+export const KVDEX_META_KEY = "__kvdex_meta__";
 
 // Fixed limits
 export const ATOMIC_OPERATION_MUTATION_LIMIT = 1_000;
